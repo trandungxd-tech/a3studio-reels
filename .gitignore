@@ -1,0 +1,5 @@
+__pycache__/
+still_*.png
+*.tmp.mp4
+*.v.mp4
+*.a.wav
