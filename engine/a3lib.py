@@ -240,8 +240,41 @@ def tts(text, rate=165, pitch=45, sr_out=44100):
     n = int(len(a) * sr_out / sr)
     return np.interp(np.arange(n) * sr / sr_out, np.arange(len(a)), a)
 
+NATURAL_VOICE = "vi-VN-HoaiMyNeural"   # giọng nữ Microsoft; giọng nam: "vi-VN-NamMinhNeural"
+_NATURAL_OK = None
+
+def tts_natural(text, rate_pct=0, sr_out=44100):
+    """Giọng tự nhiên (edge-tts, cần mạng tới speech.platform.bing.com). Lỗi -> raise."""
+    import asyncio, os, ssl, tempfile, edge_tts, edge_tts.communicate as ec  # pip install edge-tts
+    ca = "/root/.ccr/ca-bundle.crt"
+    if os.path.exists(ca): ec.SSL_CTX = ssl.create_default_context(cafile=ca)
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
+    with tempfile.TemporaryDirectory() as d:
+        mp3 = os.path.join(d, "v.mp3")
+        c = edge_tts.Communicate(text, NATURAL_VOICE, rate=f"{rate_pct:+d}%", proxy=proxy)
+        asyncio.run(asyncio.wait_for(c.save(mp3), 30))
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp3, "-f", "s16le", "-ac", "1", "-ar", str(sr_out), "-"],
+                             capture_output=True, check=True).stdout
+    a = np.frombuffer(raw, np.int16).astype(np.float64) / 32768
+    if len(a) < sr_out * 0.2: raise RuntimeError("empty audio")
+    nz = np.nonzero(np.abs(a) > 0.01)[0]
+    return a[max(0, nz[0] - 400): nz[-1] + 1600]
+
 def tts_fit(text, maxdur, sr_out=44100):
-    """Đọc vừa khung maxdur giây: tăng tốc độ đọc dần (tối đa ~250 từ/phút)."""
+    """Đọc vừa khung maxdur giây. Ưu tiên giọng tự nhiên; không kết nối được thì dùng espeak."""
+    global _NATURAL_OK
+    if _NATURAL_OK is not False:
+        try:
+            for pct in (5, 15, 25, 35, 45):
+                v = tts_natural(text, pct, sr_out)
+                if len(v) / sr_out <= maxdur: break
+            _NATURAL_OK = True
+            if len(v) / sr_out > maxdur:
+                print(f"! VO dài hơn {maxdur:.1f}s: {text}", file=sys.stderr); v = v[:int(maxdur * sr_out)]
+            return v
+        except Exception as e:
+            _NATURAL_OK = False
+            print(f"! Không dùng được giọng tự nhiên ({type(e).__name__}) -> dùng giọng máy espeak", file=sys.stderr)
     for rate in (165, 180, 195, 210, 230, 250):
         v = tts(text, rate, sr_out=sr_out)
         if len(v) / sr_out <= maxdur: return v

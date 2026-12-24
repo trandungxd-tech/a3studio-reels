@@ -23,12 +23,12 @@ Trang Facebook: A3 Studio, Windsor.ai connector `facebook_organic`, account id `
 - Bố cục: Hook ~3 s → 3 ý × ~5 s (chip "1/3", "2/3", "3/3" hoặc "LỖI n/3"; tiêu đề; dòng phụ; hình động riêng cho chủ đề; chip xanh giải pháp/ghi nhớ) → Kết ~2.5 s (`make_outro` với câu hỏi tương tác hợp chủ đề).
 - Nội dung chỉ lấy từ Hook + Ý chính của lịch. Không thêm con số ngoài lịch. Số liệu kích thước là khoảng tham khảo; không chép hình vẽ hay trang sách Neufert.
 - Chữ quan trọng nằm trong vùng y 200–1500 px (phía dưới bị giao diện Reels che).
-- **Giọng đọc tiếng Việt (bắt buộc từ reel 11)**: mỗi reel có danh sách `VO` và gọi `run(SCENES, POPS, vo=VO)` (mẫu: cuối `reels/r10.py`). Đọc Hook (~0,2 s), mỗi ý bắt đầu "Một./Hai./Ba." ngay sau chuyển cảnh (~0,4 s sau đầu cảnh), cảnh kết đọc "Inbox A ba Studio để được tư vấn." Lời đọc chỉ lấy từ Hook + Ý chính, viết theo cách đọc: số bằng chữ ("khoảng sáu mươi xăng-ti-mét", "một đến hai phần trăm"), bỏ ký hiệu ~ – % × ≥. Mỗi câu kèm độ dài tối đa (cảnh 5 s → ≤4,4 s); engine tự tăng tốc độ đọc và tự hạ nhạc nền khi có giọng. Nếu terminal in `! VO dài hơn …` thì rút gọn câu đó. Nghe thử nhanh: `python3 reels/rNN.py voice /tmp/x.wav`. Giọng là espeak-ng offline (`pip install --break-system-packages espeakng-loader`).
+- **Giọng đọc tiếng Việt (bắt buộc từ reel 11)**: mỗi reel có danh sách `VO` và gọi `run(SCENES, POPS, vo=VO)` (mẫu: cuối `reels/r10.py`). Đọc Hook (~0,2 s), mỗi ý bắt đầu "Một./Hai./Ba." ngay sau chuyển cảnh (~0,4 s sau đầu cảnh), cảnh kết đọc "Inbox A ba Studio để được tư vấn." Lời đọc chỉ lấy từ Hook + Ý chính, viết theo cách đọc: số bằng chữ ("khoảng sáu mươi xăng-ti-mét", "một đến hai phần trăm"), bỏ ký hiệu ~ – % × ≥. Mỗi câu kèm độ dài tối đa (cảnh 5 s → ≤4,4 s); engine tự tăng tốc độ đọc và tự hạ nhạc nền khi có giọng. Nếu terminal in `! VO dài hơn …` thì rút gọn câu đó. Nghe thử nhanh: `python3 reels/rNN.py voice /tmp/x.wav`. Giọng: ưu tiên giọng tự nhiên Microsoft `vi-VN-HoaiMyNeural` (edge-tts, cần mạng tới speech.platform.bing.com); không kết nối được thì engine tự chuyển sang espeak-ng offline và in `! Không dùng được giọng tự nhiên` — khi đó vẫn dựng và đăng bình thường, nhưng báo chủ trang trong tin nhắn cuối là reel dùng giọng máy.
 
 ## Việc của mỗi lần chạy
 
 1. Ngày hôm nay theo giờ Asia/Saigon → reel có `Ngày đăng` = hôm nay. Không có (hết lịch) → báo "Đã hết lịch 28 reels" và dừng.
-2. `pip install --break-system-packages cairocffi espeakng-loader` nếu thiếu.
+2. `pip install --break-system-packages cairocffi espeakng-loader edge-tts` nếu thiếu.
 3. Nếu `output/` đã có `YYYY-MM-DD_reelNN_*.mp4` thì không dựng lại (sang bước 6).
 4. Viết `reels/rNN.py` theo mẫu `r01.py`. Kiểm tra bằng `python3 reels/rNN.py stills t1 t2 ...` (xem ảnh, sửa chữ tràn/chồng), rồi `python3 reels/rNN.py video output/YYYY-MM-DD_reelNN_<slug>.mp4`. Thời lượng phải 18–22 s.
 5. Tạo `.txt` cùng tên: Caption + dòng trống + Hashtag. Commit `reels/rNN.py`, `.mp4`, `.txt` lên `main` và push.
