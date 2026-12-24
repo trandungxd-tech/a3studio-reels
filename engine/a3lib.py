@@ -207,7 +207,48 @@ def make_render(SCENES, cta=True):
         return surf
     return render_frame, TOTAL
 
-def make_audio(SCENES, path, pops=()):
+
+# ---------- giọng đọc tiếng Việt (espeak-ng, offline) ----------
+_ESPEAK = None
+def _espeak():
+    global _ESPEAK
+    if _ESPEAK is None:
+        import ctypes, espeakng_loader as L  # pip install --break-system-packages espeakng-loader
+        lib = ctypes.CDLL(L.get_library_path())
+        sr = lib.espeak_Initialize(1, 0, L.get_data_path().encode(), 0)
+        buf = []
+        CB = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(ctypes.c_short), ctypes.c_int, ctypes.c_void_p)
+        def _cb(w, n, ev):
+            if w and n > 0: buf.append(np.ctypeslib.as_array(w, (n,)).copy())
+            return 0
+        cb = CB(_cb); lib.espeak_SetSynthCallback(cb)
+        lib.espeak_SetVoiceByName(b"vi")
+        _ESPEAK = (lib, sr, buf, cb)
+    return _ESPEAK
+
+def tts(text, rate=165, pitch=45, sr_out=44100):
+    """Đọc câu tiếng Việt -> mảng float [-1, 1] ở sr_out."""
+    lib, sr, buf, _ = _espeak()
+    buf.clear()
+    lib.espeak_SetParameter(1, int(rate), 0); lib.espeak_SetParameter(3, int(pitch), 0)
+    t = text.encode()
+    lib.espeak_Synth(t, len(t) + 1, 0, 0, 0, 1 | 0x1000, None, None)
+    lib.espeak_Synchronize()
+    a = np.concatenate(buf).astype(np.float64) / 32768 if buf else np.zeros(1)
+    nz = np.nonzero(np.abs(a) > 0.01)[0]
+    if len(nz): a = a[max(0, nz[0] - 200): nz[-1] + 800]
+    n = int(len(a) * sr_out / sr)
+    return np.interp(np.arange(n) * sr / sr_out, np.arange(len(a)), a)
+
+def tts_fit(text, maxdur, sr_out=44100):
+    """Đọc vừa khung maxdur giây: tăng tốc độ đọc dần (tối đa ~250 từ/phút)."""
+    for rate in (165, 180, 195, 210, 230, 250):
+        v = tts(text, rate, sr_out=sr_out)
+        if len(v) / sr_out <= maxdur: return v
+    print(f"! VO dài hơn {maxdur:.1f}s: {text}", file=sys.stderr)
+    return v[:int(maxdur * sr_out)]
+
+def make_audio(SCENES, path, pops=(), vo=()):
     import wave
     SR = 44100; T = sum(d for _, d in SCENES); n = int(SR * T); t = np.arange(n) / SR
     out = np.zeros(n)
@@ -233,15 +274,31 @@ def make_audio(SCENES, path, pops=()):
         s0 = int(a * SR); L = int(0.12 * SR); tt = np.arange(L) / SR
         out[s0:s0 + L] += np.sin(2 * np.pi * f * tt) * np.exp(-tt * 35) * 0.18
     out = out / np.max(np.abs(out)) * 0.6
+    if vo:
+        # VO = [(bắt đầu_giây, "câu đọc", độ_dài_tối_đa_giây?), ...]; nhạc nền tự hạ khi có giọng
+        voice = np.zeros(n); duck = np.ones(n)
+        for item in vo:
+            st, txt = item[0], item[1]
+            mx = item[2] if len(item) > 2 else T - st - 0.2
+            v = tts_fit(txt, mx, SR)
+            s0 = int(st * SR); s1 = min(n, s0 + len(v))
+            voice[s0:s1] += v[:s1 - s0]
+            duck[max(0, s0 - int(0.15 * SR)):min(n, s1 + int(0.3 * SR))] = 0.35
+        k = int(0.12 * SR); duck = np.convolve(duck, np.ones(k) / k, 'same')
+        pk = np.max(np.abs(voice)) or 1
+        out = out * duck + voice / pk * 0.9
+        out = out / max(1.0, np.max(np.abs(out)))
     fade = int(1.2 * SR); out[-fade:] *= np.linspace(1, 0, fade)
     w = wave.open(path, 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((out * 32767).astype(np.int16).tobytes()); w.close()
 
-def run(SCENES, pops=(), argv=None):
+def run(SCENES, pops=(), argv=None, vo=()):
     """CLI: python reels/rNN.py stills 1.0 5.2 ...  |  python reels/rNN.py video OUT.mp4"""
     import os
     argv = argv or sys.argv
     render_frame, TOTAL = make_render(SCENES)
     mode = argv[1]
+    if mode == "voice":  # nghe thử riêng giọng đọc + nhạc: python reels/rNN.py voice out.wav
+        make_audio(SCENES, argv[2], pops, vo); return
     if mode == "stills":
         for ts in argv[2:]:
             render_frame(float(ts)).write_to_png(f"still_{ts}.png")
@@ -254,7 +311,7 @@ def run(SCENES, pops=(), argv=None):
         s = render_frame(k / FPS); s.flush(); p.stdin.write(bytes(s.get_data()))
     p.stdin.close()
     if p.wait() != 0: sys.exit("video encode failed")
-    make_audio(SCENES, tmpa, pops)
+    make_audio(SCENES, tmpa, pops, vo)
     r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmpv, "-i", tmpa, "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", tmpo])
     if r.returncode != 0: sys.exit("mux failed")
     os.replace(tmpo, out); os.remove(tmpv); os.remove(tmpa)

@@ -304,5 +304,12 @@ SCENES = [(scene_hook, 3.0), (scene_split, 5.0), (scene_slope, 5.0), (scene_vent
           (make_outro("WC nhà bạn", "đã tách chưa?", "Comment Có / Chưa nhé"), 2.5)]
 POPS = [(0.6, 660), (3.0 + 3.3, 990), (8.0 + 3.4, 990), (13.0 + 3.4, 990), (18.0 + 0.25, 780)]
 
+# Giọng đọc (viết theo cách đọc: số bằng chữ, không ký hiệu ~ – %): (giây bắt đầu, câu, độ dài tối đa)
+VO = [(0.2, "Sàn WC lúc nào cũng ướt?", 2.6),
+      (3.4, "Một. Tách vùng tắm bằng vách kính, hoặc gờ chắn.", 4.4),
+      (8.4, "Hai. Sàn dốc khoảng một đến hai phần trăm về phễu thu, không đọng nước.", 4.4),
+      (13.4, "Ba. Thông gió trực tiếp, hoặc quạt hút ra ngoài.", 4.4),
+      (18.2, "Inbox A ba Studio để được tư vấn.", 2.1)]
+
 if __name__ == "__main__":
-    run(SCENES, POPS)
+    run(SCENES, POPS, vo=VO)
