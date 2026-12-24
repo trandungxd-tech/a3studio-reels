@@ -15,6 +15,7 @@ Repo: https://github.com/trandungxd-tech/a3studio-reels (công khai, nhánh `mai
 Nguồn lịch chính: Sheet "Lịch 28 reels A3 Studio" – https://claude.ai/artifact/5oBRhEj6M7MWFPDRdhbWBG (sheet `Lịch reels`, cột: # | Ngày đăng | Thứ | Nhóm | Tiêu đề | Hook | Ý chính | Caption | Hashtag | Trạng thái). Đọc/sửa bằng công cụ Claude Docs (guide `topic.sheets` trước). Không đọc được thì dùng `plan.json`.
 
 Trang Facebook: A3 Studio, Windsor.ai connector `facebook_organic`, account id `100848384986741`.
+Kênh YouTube: Windsor.ai connector `youtube`, account id `258196` (gói Windsor miễn phí: tối đa 1 video YouTube/ngày, reset 0h giờ Thái Bình Dương = 15h giờ VN).
 
 ## Phong cách (đã chốt)
 
@@ -35,4 +36,5 @@ Trang Facebook: A3 Studio, Windsor.ai connector `facebook_organic`, account id `
 6. Kiểm tra link `https://raw.githubusercontent.com/trandungxd-tech/a3studio-reels/main/output/<tên file>.mp4` trả về video (HTTP 200).
 7. Đăng: `facebook_organic_create_reel` (account `100848384986741`, video_url = link raw ở trên, description = caption + "\n\n" + hashtag). Chỉ đăng reel của đúng ngày hôm nay, mỗi ngày tối đa 1 lần: trước khi đăng, kiểm tra cột Trạng thái hoặc lịch sử hành động (get_action_history) để chắc chưa đăng hôm nay.
 8. Đăng thành công → Trạng thái = "Đã đăng". Đăng lỗi → Trạng thái = "Video xong – chờ đăng" và báo chủ trang kèm link video + caption để tự đăng.
-9. Báo ngắn cho chủ trang (SendUserMessage): reel nào, đã đăng hay chưa, link video.
+8b. **YouTube Shorts** (sau Facebook, độc lập với kết quả Facebook): `youtube_upload_video` (account `258196`, video_url = link raw, title = Tiêu đề + " #Shorts", description = caption + "\n\n" + hashtag, tags = các hashtag bỏ dấu #, made_for_kids = false, privacy_status = "public"). Trước khi đăng, xem `get_action_history` (connector `youtube`) để không đăng trùng video_url. Đăng xong reel hôm nay mà còn lượt trong ngày thì đăng bù reel cũ chưa có trên YouTube, cũ nhất trước (reel 01 đã đăng 24/12/2026). Hết lượt (lỗi "daily YouTube upload limit") thì dừng, không thử lại.
+9. Báo ngắn cho chủ trang (SendUserMessage): reel nào, Facebook đã đăng hay chưa, YouTube đã đăng hay chưa (kèm link youtube.com), link video.
